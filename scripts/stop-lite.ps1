@@ -1,11 +1,37 @@
 #Requires -Version 5.1
-# Stop RetrieverOS Lite (API on :8000, Web on :5173) on Windows.
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/stop-lite.ps1
+
+<#
+.SYNOPSIS
+Stops the RetrieverOS Lite web dashboard and API on Windows.
+
+.DESCRIPTION
+Forcibly stops every process listening on the selected TCP ports.
+Use the same ports as start-lite.ps1 and check that they belong to
+RetrieverOS before running this script.
+
+.PARAMETER ApiPort
+Local port used by the API. Defaults to 8000.
+
+.PARAMETER WebPort
+Local port used by the web dashboard. Defaults to 5173.
+
+.EXAMPLE
+powershell -ExecutionPolicy Bypass -File scripts/stop-lite.ps1
+
+.EXAMPLE
+.\scripts\stop-lite.ps1 -ApiPort 8100 -WebPort 5200
+#>
+param(
+  [ValidateRange(1, 65535)]
+  [int]$ApiPort = 8000,
+
+  [ValidateRange(1, 65535)]
+  [int]$WebPort = 5173
+)
 
 $ErrorActionPreference = 'Continue'
-$ports = @(5173, 8000)
 
-foreach ($port in $ports) {
+foreach ($port in @($WebPort, $ApiPort)) {
   $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
   if ($null -eq $conns) {
     Write-Host "Port ${port}: nothing listening." -ForegroundColor DarkGray
@@ -15,8 +41,8 @@ foreach ($port in $ports) {
   foreach ($id in $pids) {
     try {
       $proc = Get-Process -Id $id -ErrorAction Stop
-      Write-Host "Stopping $($proc.ProcessName) (PID $id) on port $port..." -ForegroundColor Yellow
-      Stop-Process -Id $id -Force
+      Write-Host "Stopping $($proc.ProcessName) on port $port with Stop-Process -Id $id -Force" -ForegroundColor Yellow
+      Stop-Process -Id $id -Force -ErrorAction Stop
       Write-Host "Stopped PID $id." -ForegroundColor Green
     } catch {
       Write-Host "Could not stop PID $id on port ${port}: $_" -ForegroundColor Red
@@ -24,4 +50,4 @@ foreach ($port in $ports) {
   }
 }
 
-Write-Host 'Done. Verify with: netstat -ano | findstr ":5173 :8000"' -ForegroundColor Cyan
+Write-Host "Done. Verify with: Get-NetTCPConnection -State Listen -LocalPort $WebPort,$ApiPort -ErrorAction SilentlyContinue" -ForegroundColor Cyan
